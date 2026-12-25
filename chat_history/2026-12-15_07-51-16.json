@@ -1,0 +1,26 @@
+{
+  "title": "/resume why do we use k8",
+  "updated": "2026-12-15_08-47-00",
+  "messages": [
+    {
+      "role": "assistant",
+      "content": "K8 is a shorthand for Kubernetes, an open-source container orchestration system automating deployment, scaling, and management of containerized applications across cloud environments."
+    },
+    {
+      "role": "user",
+      "content": "/resume why do we use k8"
+    },
+    {
+      "role": "assistant",
+      "content": "Kubernetes (k8) automates container deployment, scaling, and management, ensuring efficient resource utilization and resilient applications in cloud environments."
+    },
+    {
+      "role": "user",
+      "content": "what is my name "
+    },
+    {
+      "role": "assistant",
+      "content": "I don't have access to personal information like your name. My knowledge is limited to the tools and data provided in the system, and I cannot retrieve personal details from external sources or user profiles. Let me know if you'd like help with something else!"
+    }
+  ]
+}
