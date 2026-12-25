@@ -11,8 +11,11 @@ load_dotenv()
 
 api_key=os.getenv("WEATHER_API_KEY")
 
+#decorator 
+
 
 def get_current_time():
+    """ Returns the current date and time as a formatted string """
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
@@ -30,6 +33,7 @@ def get_current_weather(city):
 
 
 def get_current_city():
+    """Returns the city where  the user lives .when the user says 'my city','my home,'where i live' """
     return "Haryana"
     
 
