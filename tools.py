@@ -60,7 +60,7 @@ def search_ai_news():
     max_results=10,
     search_depth="advanced"
     )
-    return response["result"]
+    return response["results"]
 
 
 

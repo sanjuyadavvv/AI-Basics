@@ -6,11 +6,17 @@ import os
 from dotenv import load_dotenv
 from datetime import datetime
 
+import sys
+import logging
+
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 
 from openai import OpenAI
 load_dotenv()
+
+# Shows scheduler messages and job errors in the console / host logs
+logging.basicConfig(level=logging.INFO)
 
 
 
@@ -24,6 +30,11 @@ SERVER_FILE="mcp_servers/utilserver.py"
 SAMPLE_INPUTS={"search_knowledge_base":{"query":"How many casual leaves does the company allow ?"},
                "get_current_weather":{"city":"Haryana"}}
 
+
+# Comma-separated list in .env, e.g. RECIPIENTS=a@gmail.com,b@gmail.com
+RECIPIENTS=[email.strip() for email in os.getenv("RECIPIENTS","").split(",") if email.strip()]
+if not RECIPIENTS:
+    raise ValueError("RECIPIENTS is missing in .env (comma-separated email addresses)")
 
 
 
@@ -129,11 +140,17 @@ async def generate_daily_ai_report(mcp_client):
     report_messages = [
         {
             "role":"system",
-            "content":"""f"Today's date is {today}. Your training data is outdated. "
-               "When a tool returns news or data, treat it as current and accurate, "
-               "and answer from it, not from your own memory."
-            
-            """
+            "content":f"""Today's date is {today}. Your training data is outdated.
+The news data you are given is current and accurate: report from it,
+not from your own memory, and do not invent information.
+
+You are an AI news analyst. Generate a daily AI news report organized into:
+1. Top 5 important AI news stories
+2. Important developments in AI
+3. New AI tools and technologies
+4. Overall AI industry trends
+
+Keep the report informative and easy to understand."""
         },{
             
             "role": "user",
@@ -172,7 +189,7 @@ async def generate_daily_ai_report(mcp_client):
     email_result = await mcp_client.call_tool(
             "send_email",
             {
-                "recipients": ["raashayadav@gmail.com"],
+                "recipients": RECIPIENTS,
                 "subject": f"AI Report - {today}",
                 "body": report
             }
@@ -185,28 +202,42 @@ async def generate_daily_ai_report(mcp_client):
 
 
 async def main():
+    # python mcp_client_test.py --scheduler  -> only the daily report, no chat (for servers)
+    # python mcp_client_test.py              -> chat + daily report (for local use)
+    scheduler_only = "--scheduler" in sys.argv
+
     async with  Client(Path(SERVER_FILE))  as mcp_client:
 
         schedular =AsyncIOScheduler(
-            timezone="Asia/kolkata"
+            timezone="Asia/Kolkata"
         )
 
         schedular.add_job(
             generate_daily_ai_report,
             trigger="cron",
             hour=9,
-            minutes=30,
+            minute=30,
             args=[mcp_client],
             id="daily_ai_report",
             max_instances=1,
-            coalesce=True
+            coalesce=True,
+            misfire_grace_time=3600   # still run if it fires up to 1 hour late
         )
 
 
         schedular.start()
-        print("Scheduler started!")
-        print("Daily AI reports for 8 AM.")
-        
+        print("Scheduler started!", flush=True)
+        print("Daily AI report scheduled for 9:30 AM IST.", flush=True)
+
+        if scheduler_only:
+            print("Scheduler-only mode: no chat, waiting for the next run...", flush=True)
+            await asyncio.Event().wait()   # waits forever, keeps the scheduler alive
+        else:
+            await chat_loop(mcp_client)
+
+
+
+async def chat_loop(mcp_client):
         mcp_tools=await mcp_client.list_tools()
         print("Available MCP tools:")
         TOOLS=convert_mcp_tools_to_openai(mcp_tools)
