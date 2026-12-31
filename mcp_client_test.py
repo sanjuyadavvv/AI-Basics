@@ -201,6 +201,24 @@ Keep the report informative and easy to understand."""
 
 
 
+async def start_health_server():
+    """Tiny HTTP server that answers OK, so hosts like Render see an open port."""
+    port = int(os.getenv("PORT", "10000"))   # Render sets PORT for you
+
+    async def handle(reader, writer):
+        try:
+            await reader.read(1024)
+            writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK")
+            await writer.drain()
+        finally:
+            writer.close()
+
+    server = await asyncio.start_server(handle, "0.0.0.0", port)
+    print(f"Health server listening on port {port}", flush=True)
+    return server
+
+
+
 async def main():
     # python mcp_client_test.py --scheduler  -> only the daily report, no chat (for servers)
     # python mcp_client_test.py              -> chat + daily report (for local use)
@@ -230,6 +248,7 @@ async def main():
         print("Daily AI report scheduled for 9:30 AM IST.", flush=True)
 
         if scheduler_only:
+            health_server = await start_health_server()   # keep a reference so it stays open
             print("Scheduler-only mode: no chat, waiting for the next run...", flush=True)
             await asyncio.Event().wait()   # waits forever, keeps the scheduler alive
         else:
