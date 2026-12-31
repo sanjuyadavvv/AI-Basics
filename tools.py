@@ -4,6 +4,12 @@ from  dotenv import  load_dotenv
 from utilities.utils import log 
 # request is used to call third party api 
 import requests    
+from tavily import TavilyClient
+
+
+
+
+
 
 from rag import search,log_chunks
 load_dotenv()
@@ -12,6 +18,14 @@ load_dotenv()
 api_key=os.getenv("WEATHER_API_KEY")
 
 #decorator 
+
+
+
+
+client=TavilyClient(
+    api_key=os.getenv("TAVILY_API_KEY")
+)
+
 
 
 def get_current_time():
@@ -36,6 +50,19 @@ def get_current_city():
     """Returns the city where  the user lives .when the user says 'my city','my home,'where i live' """
     return "Haryana"
     
+
+
+def search_ai_news():
+    response=client.search(
+    query="Latest AI news and development",
+    topic="news",
+    days=1,
+    max_results=10,
+    search_depth="advanced"
+    )
+    return response["result"]
+
+
 
 
 
@@ -122,6 +149,18 @@ TOOLS=[
              },
            
          }
+     },
+     {
+         "type":"function",
+         "function":{
+             "name":"search_ai_news",
+             "description":"Provides me the daily news related to AI",
+             "parameters":{
+                 "type":"object",
+                 "properties":{
+                 }
+             }
+         }
      }
 ]
 
@@ -132,5 +171,6 @@ FUNCTION_NAME_TO_FUNCTION_MAP={
     "get_current_weather":get_current_weather,
     "get_current_city":get_current_city,
     "search_knowledge_base":search_knowledge_base,
+    "search_ai_news":search_ai_news
 }
 

@@ -4,6 +4,9 @@ from tools import TOOLS,FUNCTION_NAME_TO_FUNCTION_MAP
 import json
 import os
 
+from fastmcp import client
+
+
 from memory import list_chat,load_chat,save_chats
 # load_dotenv()   #looks for env file in the current directory and loads the environment variables from it
 
