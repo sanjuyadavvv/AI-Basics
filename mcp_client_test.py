@@ -1,10 +1,12 @@
 import asyncio
 from fastmcp import Client
+from fastmcp.client.transports import PythonStdioTransport
 from pathlib import Path
 import json
 import os 
 from dotenv import load_dotenv
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import sys
 import logging
@@ -21,6 +23,16 @@ logging.basicConfig(level=logging.INFO)
 
 
 SERVER_FILE="mcp_servers/utilserver.py"
+
+# The MCP server runs as a separate process and does NOT inherit our environment
+# variables by default. On a server / GitHub Actions there is no .env file, so we
+# pass the keys the server needs explicitly.
+SERVER_ENV_KEYS=["TAVILY_API_KEY","WEATHER_API_KEY","EMAIL_ADDRESS","EMAIL_PASSWORD"]
+
+
+def make_mcp_client():
+    server_env={key:os.environ[key] for key in SERVER_ENV_KEYS if os.getenv(key)}
+    return Client(PythonStdioTransport(SERVER_FILE, env=server_env))
 
 # SERVER_FILE="mcp_servers/KnowledeBase/knowledgeBaseServer.py"
 
@@ -116,14 +128,15 @@ messages=[]
 
 
 
-async def generate_daily_ai_report(mcp_client):
-   
-    today=datetime.now().strftime("%Y-%m-%d")
+async def generate_daily_ai_report(mcp_client, skip_if_exists=True):
+
+    # India date, even on servers that run in UTC (like GitHub Actions)
+    today=datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m-%d")
 
     os.makedirs("reports",exist_ok=True)
     file_path=Path("reports")/f"ai_news_{today}.txt"
 
-    if file_path.exists():
+    if skip_if_exists and file_path.exists():
             print("Today's report already exist")
             print("skipping report generation")
             return 
@@ -220,11 +233,19 @@ async def start_health_server():
 
 
 async def main():
-    # python mcp_client_test.py --scheduler  -> only the daily report, no chat (for servers)
+    # python mcp_client_test.py --once       -> send today's report now, then exit (GitHub Actions)
+    # python mcp_client_test.py --scheduler  -> only the daily report, no chat (always-on servers)
     # python mcp_client_test.py              -> chat + daily report (for local use)
+    run_once = "--once" in sys.argv
     scheduler_only = "--scheduler" in sys.argv
 
-    async with  Client(Path(SERVER_FILE))  as mcp_client:
+    async with  make_mcp_client()  as mcp_client:
+
+        if run_once:
+            # Always generate: each GitHub Actions run starts from a fresh checkout,
+            # and an old report committed to the repo must not block today's email.
+            await generate_daily_ai_report(mcp_client, skip_if_exists=False)
+            return
 
         schedular =AsyncIOScheduler(
             timezone="Asia/Kolkata"
@@ -233,7 +254,6 @@ async def main():
         schedular.add_job(
             generate_daily_ai_report,
             trigger="cron",
-            hour=9,
             minute=30,
             args=[mcp_client],
             id="daily_ai_report",
